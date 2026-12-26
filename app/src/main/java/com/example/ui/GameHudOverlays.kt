@@ -220,6 +220,24 @@ fun PlayingHudOverlay(
           fontSize = 12.sp,
           color = CreamText.copy(alpha = 0.90f),
         )
+        if (hud.turboStabilActive) {
+          Spacer(modifier = Modifier.height(4.dp))
+          Surface(
+            modifier = Modifier.testTag("turbo_stabil_badge"),
+            shape = RoundedCornerShape(50),
+            color = TealOil,
+            border = BorderStroke(2.dp, OutlineNavy),
+          ) {
+            Text(
+              text = stringResource(R.string.label_turbo_stabil_badge),
+              fontFamily = FredokaFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = 11.sp,
+              color = OutlineNavy,
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+          }
+        }
       }
 
       // Right: TONG barrels badge
@@ -560,19 +578,23 @@ fun FinishGarageOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             RetroShadowText(
-              text = if (hud.position == 1) {
-                stringResource(R.string.label_place_winner)
-              } else {
-                stringResource(R.string.label_place_result, hud.position)
+              text = when {
+                hud.isWrecked -> stringResource(R.string.label_motor_wrecked)
+                hud.position == 1 -> stringResource(R.string.label_place_winner)
+                else -> stringResource(R.string.label_place_result, hud.position)
               },
               fontSize = 36.sp,
-              fillColor = CoralAccent,
-              shadowColor = HotPink.copy(alpha = 0.55f),
+              fillColor = if (hud.isWrecked) HotPink else CoralAccent,
+              shadowColor = (if (hud.isWrecked) OutlineNavy else HotPink).copy(alpha = 0.55f),
               shadowOffsetDp = 2f,
             )
 
             Text(
-              text = stringResource(R.string.label_receipt, hud.raceBarrels, hud.garageBarrels),
+              text = if (hud.isWrecked) {
+                stringResource(R.string.label_wrecked_subtitle, hud.raceBarrels, hud.garageBarrels)
+              } else {
+                stringResource(R.string.label_receipt, hud.raceBarrels, hud.garageBarrels)
+              },
               style = MaterialTheme.typography.bodyMedium,
               fontWeight = FontWeight.Bold,
               color = OutlineNavy,

@@ -91,7 +91,12 @@ fun GameScreen(
         if (hud.phase == GamePhase.PLAYING) {
           awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true)
-            viewModel.steerTo((down.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+            val startPos = down.position
+            val startTime = down.uptimeMillis
+            val normStartX = (startPos.x / size.width.toFloat()).coerceIn(0f, 1f)
+            val normStartY = (startPos.y / size.height.toFloat()).coerceIn(0f, 1f)
+            var maxTravelPx = 0f
+            var endTime = startTime
             down.consume()
 
             var active = true
@@ -99,11 +104,23 @@ fun GameScreen(
               val event = awaitPointerEvent()
               val change = event.changes.firstOrNull { it.id == down.id }
               if (change == null || !change.pressed) {
+                if (change != null) endTime = change.uptimeMillis
                 active = false
               } else {
-                viewModel.steerTo((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                val dx = change.position.x - startPos.x
+                val dy = change.position.y - startPos.y
+                val travel = kotlin.math.hypot(dx, dy)
+                if (travel > maxTravelPx) maxTravelPx = travel
+                if (maxTravelPx >= 24f) {
+                  viewModel.steerTo((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                }
+                endTime = change.uptimeMillis
                 change.consume()
               }
+            }
+
+            if (maxTravelPx < 32f && (endTime - startTime) < 340L) {
+              viewModel.onArenaTap(normStartX, normStartY)
             }
           }
         }

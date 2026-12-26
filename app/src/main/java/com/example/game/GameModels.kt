@@ -70,6 +70,7 @@ data class PlayerBike(
   val isSprayingOil: Boolean = false,
   val bumpTimer: Float = 0f,
   val wobblePhase: Float = 0f,
+  val isWrecked: Boolean = false,
 )
 
 data class RivalBike(
@@ -148,5 +149,7 @@ data class GameHudState(
   val isNewRecord: Boolean = false,
   val finishBonusBarrels: Int = 0,
   val soundEnabled: Boolean = true,
+  val turboStabilActive: Boolean = false,
+  val isWrecked: Boolean = false,
   val upgrades: UpgradeLevels = UpgradeLevels(),
 )

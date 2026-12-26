@@ -46,6 +46,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
   fun steerTo(normX: Float) = engine.setSteerTargetX(normX)
 
+  fun onArenaTap(normX: Float, normY: Float) = engine.onArenaTap(normX, normY)
+
   fun setSprayingOil(active: Boolean) = engine.setSprayingOil(active)
 
   fun buyUpgrade(type: UpgradeType) = engine.buyUpgrade(type)

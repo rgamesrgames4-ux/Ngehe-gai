@@ -170,11 +170,40 @@ fun GameWorldCanvas(
         }
       }
 
-      // 8. Player bike with coral fairing, golden helmet, optional bright headlight beam!
+      // 8. Player bike with coral fairing, golden helmet, optional headlight, Turbo Stabil shield, or wreck mark!
       val px = engine.player.x * w
       val py = engine.player.screenY * h
-      val blinkSkip = engine.player.bumpTimer > 0f && ((engine.worldTime * 18f).toInt() % 2 == 0)
-      if (!blinkSkip) {
+      if (engine.player.isWrecked) {
+        drawWreckMark(cx = px, cy = py, unit = bikeUnit)
+      } else {
+        if (engine.turboStabilActive) {
+          drawTurboSpeedLines(worldTime = engine.worldTime, roadLeftPx = roadLeftPx, roadRightPx = roadRightPx)
+          val pulse = 1f + sin(engine.worldTime * 14f) * 0.08f
+          val shieldR = bikeUnit * 1.48f * pulse
+          drawCircle(
+            color = TealOil.copy(alpha = 0.22f),
+            radius = shieldR,
+            center = Offset(px, py),
+          )
+          drawCircle(
+            color = GoldCoin.copy(alpha = 0.85f),
+            radius = shieldR,
+            center = Offset(px, py),
+            style = Stroke(width = 4.5f),
+          )
+          // Twin glowing turbo exhaust flames behind rear tire
+          val flameLen = bikeUnit * (0.9f + 0.35f * abs(sin(engine.worldTime * 36f)))
+          drawOval(
+            color = GoldCoin,
+            topLeft = Offset(px - bikeUnit * 0.28f, py + bikeUnit * 0.86f),
+            size = Size(bikeUnit * 0.24f, flameLen),
+          )
+          drawOval(
+            color = TealOil,
+            topLeft = Offset(px + bikeUnit * 0.04f, py + bikeUnit * 0.86f),
+            size = Size(bikeUnit * 0.24f, flameLen),
+          )
+        }
         drawMotorcycle(
           cx = px,
           cy = py,
@@ -625,3 +654,55 @@ private fun DrawScope.drawCallout(
   drawText(textLayoutResult = mOut, topLeft = topLeft)
   drawText(textLayoutResult = mFill, topLeft = topLeft)
 }
+
+private fun DrawScope.drawTurboSpeedLines(
+  worldTime: Float,
+  roadLeftPx: Float,
+  roadRightPx: Float,
+) {
+  val h = size.height
+  val count = 10
+  for (i in 0 until count) {
+    val speed = 1500f + (i % 3) * 420f
+    val y = ((worldTime * speed + i * 197f) % (h + 180f)) - 90f
+    val isLeft = i % 2 == 0
+    val x = if (isLeft) {
+      roadLeftPx + 14f + (i * 11f) % 42f
+    } else {
+      roadRightPx - 14f - (i * 13f) % 42f
+    }
+    drawLine(
+      color = (if (i % 3 == 0) TealOil else GoldCoin).copy(alpha = 0.55f),
+      start = Offset(x, y),
+      end = Offset(x, y + 68f),
+      strokeWidth = 4.5f,
+      cap = StrokeCap.Round,
+    )
+  }
+}
+
+private fun DrawScope.drawWreckMark(
+  cx: Float,
+  cy: Float,
+  unit: Float,
+) {
+  // Scorched crater + scattered debris marks where the bike was destroyed
+  drawCircle(color = OutlineNavy.copy(alpha = 0.55f), radius = unit * 1.15f, center = Offset(cx, cy))
+  drawCircle(color = CoralAccent.copy(alpha = 0.65f), radius = unit * 0.72f, center = Offset(cx, cy))
+  drawCircle(color = GoldCoin.copy(alpha = 0.75f), radius = unit * 0.36f, center = Offset(cx - unit * 0.14f, cy - unit * 0.1f))
+  drawLine(
+    color = OutlineNavy,
+    start = Offset(cx - unit * 0.85f, cy - unit * 0.45f),
+    end = Offset(cx + unit * 0.85f, cy + unit * 0.55f),
+    strokeWidth = unit * 0.18f,
+    cap = StrokeCap.Round,
+  )
+  drawLine(
+    color = PlayerFairing,
+    start = Offset(cx + unit * 0.72f, cy - unit * 0.6f),
+    end = Offset(cx - unit * 0.65f, cy + unit * 0.45f),
+    strokeWidth = unit * 0.15f,
+    cap = StrokeCap.Round,
+  )
+}
+

@@ -94,4 +94,70 @@ class GameSmokeTest {
     assertEquals(1, savedUpgrades.tank)
     assertTrue("Expected UPGRADE sound event", "UPGRADE" in events)
   }
+
+  @Test
+  fun turboStabilComboPreventsWreckAndBoostsSpeedWhileNormalBumpWrecks() {
+    val engine = GameEngine(
+      bestScore = 0,
+      garageBarrels = 0,
+      soundEnabled = false,
+      upgrades = UpgradeLevels(),
+      onSoundEvent = {},
+      onBestScoreChanged = {},
+      onGarageBarrelsChanged = {},
+      onUpgradesChanged = {},
+      onHapticPulse = {},
+    )
+
+    // 1. Normal mode: bumping a rival after spawn protection destroys the bike
+    engine.startNewRace()
+    repeat(85) { engine.tick(0.016f) } // > 1.2s spawn protection
+    engine.rivals.clear()
+    engine.rivals.add(
+      RivalBike(
+        id = 10,
+        colorIndex = 0,
+        x = engine.player.x,
+        targetX = engine.player.x,
+        distance = engine.player.distance,
+        baseSpeed = engine.player.speed,
+      ),
+    )
+    engine.tick(0.016f)
+    assertTrue("Expected motorcycle to be wrecked on normal bump", engine.isWrecked)
+    assertEquals(GamePhase.FINISHED, engine.phase)
+
+    // 2. Secret combo: tap 2x empty left, then 3x empty right beside score -> Turbo Stabil!
+    engine.startNewRace()
+    val normalSpeed = engine.player.speed
+    engine.onArenaTap(normX = 0.20f, normY = 0.12f)
+    engine.onArenaTap(normX = 0.22f, normY = 0.14f)
+    engine.onArenaTap(normX = 0.80f, normY = 0.12f)
+    engine.onArenaTap(normX = 0.82f, normY = 0.14f)
+    engine.onArenaTap(normX = 0.84f, normY = 0.13f)
+
+    assertTrue("Expected Turbo Stabil to activate", engine.turboStabilActive)
+
+    repeat(90) { engine.tick(0.016f) } // past spawn protection and accelerate
+    assertTrue("Expected Turbo Stabil to increase speed", engine.player.speed > normalSpeed * 1.25f)
+
+    val stableTargetX = engine.player.targetX
+    engine.rivals.clear()
+    engine.rivals.add(
+      RivalBike(
+        id = 11,
+        colorIndex = 1,
+        x = engine.player.x,
+        targetX = engine.player.x,
+        distance = engine.player.distance,
+        baseSpeed = engine.player.speed,
+      ),
+    )
+    engine.tick(0.016f)
+
+    assertTrue("Expected bike NOT wrecked during Turbo Stabil", !engine.isWrecked)
+    assertEquals(GamePhase.PLAYING, engine.phase)
+    assertEquals(stableTargetX, engine.player.targetX, 0.0001f)
+    assertTrue("Expected colliding rival to spin out", engine.rivals.any { it.spinTimer > 0f })
+  }
 }

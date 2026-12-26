@@ -40,4 +40,7 @@
     <string name="label_bonus_spin">+%1$d</string>
     <string name="label_crash_slow">NABRAK!</string>
     <string name="label_slip">SELIP!</string>
+    <string name="label_motor_wrecked">HANCUR!</string>
+    <string name="label_wrecked_subtitle">Motor terdorong · +%1$d tong · di garasi %2$d</string>
+    <string name="label_turbo_stabil_badge">TURBO STABIL</string>
 </resources>
