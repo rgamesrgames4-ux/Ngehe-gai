@@ -1,0 +1,6 @@
+{
+  "name": "Tebas Senja",
+  "description": "Game aksi arcade lempar pedang dan tebas monster tanduk di dunia senja yang hangat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

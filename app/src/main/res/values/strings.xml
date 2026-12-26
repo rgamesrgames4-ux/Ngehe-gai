@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Tebas Senja</string>
+    <string name="hint_touch_move">Sentuh tempat yang ingin dituju</string>
+    <string name="label_best">Terbaik %1$d</string>
+    <string name="label_horns">Tanduk %1$d</string>
+    <string name="label_combo">%1$dx</string>
+    <string name="label_stage">Babak %1$d</string>
+    <string name="label_new_record">Rekor Baru!</string>
+    <string name="label_boss_warning">Bos Tanduk!</string>
+    <string name="btn_play">Mulai</string>
+    <string name="btn_play_again">Main Lagi</string>
+    <string name="btn_resume">Lanjut</string>
+    <string name="btn_menu">Menu</string>
+    <string name="btn_restart">Ulangi</string>
+    <string name="title_paused">Dijeda</string>
+    <string name="title_game_over">Permainan Selesai</string>
+    <string name="title_how_to_play">Cara Bermain</string>
+    <string name="how_to_play_body">Sentuh jalur untuk berlari dan menebas monster. Sentuh langsung ke monster yang jauh untuk menembakkan pedang cahaya — sekejap saat pedang mengenai musuh, pendekar langsung melesat pindah mengikuti arah pedang! Kumpulkan Tanduk dan kalahkan Red Devil di Gerbang Merah.</string>
+    <string name="btn_got_it">Mengerti</string>
+    <string name="cd_pause">Jeda permainan</string>
+    <string name="cd_sound_on">Matikan suara</string>
+    <string name="cd_sound_off">Nyalakan suara</string>
+    <string name="cd_help">Cara bermain</string>
+    <string name="label_score">Skor</string>
+    <string name="label_best_short">Terbaik</string>
+    <string name="label_horns_short">Tanduk</string>
+    <string name="label_total_horns">Total Tanduk: %1$d</string>
+</resources>
