@@ -8,7 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.example.game.GameViewModel
 import com.example.ui.GameScreen
-import com.example.ui.theme.TebasSenjaTheme
+import com.example.ui.theme.BalapOliTheme
 
 class MainActivity : ComponentActivity() {
   private val gameViewModel: GameViewModel by viewModels()
@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
       navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
     )
     setContent {
-      TebasSenjaTheme {
+      BalapOliTheme {
         GameScreen(viewModel = gameViewModel)
       }
     }

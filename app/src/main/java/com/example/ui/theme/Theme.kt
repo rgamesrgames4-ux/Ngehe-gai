@@ -25,7 +25,7 @@ private val RetroPopColorScheme = darkColorScheme(
 )
 
 @Composable
-fun TebasSenjaTheme(
+fun BalapOliTheme(
   content: @Composable () -> Unit,
 ) {
   MaterialTheme(
