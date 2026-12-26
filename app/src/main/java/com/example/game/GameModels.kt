@@ -6,194 +6,131 @@ enum class GamePhase {
   TITLE,
   PLAYING,
   PAUSED,
-  GAME_OVER,
+  FINISHED,
 }
 
-enum class EnemyType(
-  val maxHp: Int,
-  val baseSpeed: Float,
-  val hornDrop: Int,
-  val basePoints: Int,
-  val radiusNorm: Float,
+enum class UpgradeType(
+  val maxLevel: Int,
+  val costs: List<Int>,
 ) {
-  TINY(maxHp = 1, baseSpeed = 0.215f, hornDrop = 1, basePoints = 12, radiusNorm = 0.036f),
-  NORMAL(maxHp = 1, baseSpeed = 0.142f, hornDrop = 1, basePoints = 10, radiusNorm = 0.056f),
-  BIG(maxHp = 2, baseSpeed = 0.098f, hornDrop = 2, basePoints = 25, radiusNorm = 0.080f),
-  RED_DEVIL(maxHp = 2, baseSpeed = 0.195f, hornDrop = 3, basePoints = 40, radiusNorm = 0.064f),
-  BOSS_DEVIL(maxHp = 5, baseSpeed = 0.090f, hornDrop = 5, basePoints = 120, radiusNorm = 0.104f),
-}
+  TANK(maxLevel = 5, costs = listOf(30, 75, 140, 240, 380)),
+  THICK(maxLevel = 4, costs = listOf(80, 160, 280, 420)),
+  STICKY(maxLevel = 4, costs = listOf(160, 280, 440, 620)),
+  MAGNET(maxLevel = 3, costs = listOf(280, 440, 650)),
+  LIGHTS(maxLevel = 1, costs = listOf(450));
 
-enum class HeroPose {
-  IDLE,
-  RUN,
-  SLASH,
-  THROW,
-  BLINK,
-  HURT,
+  fun costForNextLevel(currentLevel: Int): Int? =
+    if (currentLevel < maxLevel && currentLevel < costs.size) costs[currentLevel] else null
 }
 
 enum class GameSoundEvent {
-  THROW,
-  SLASH,
-  BLINK_DASH,
-  HORN_PICKUP,
-  ENEMY_DEFEAT,
-  HERO_HURT,
-  BOSS_SPAWN,
-  STAGE_CLEAR,
-  GAME_OVER,
+  COIN,
+  OIL_SPRAY,
+  RIVAL_SLIP,
+  BUMP,
+  FINISH,
+  UPGRADE,
   UI_TAP,
 }
 
-data class HeroState(
-  val x: Float = 0.24f,
-  val yOffset: Float = 0f,
-  val vx: Float = 0f,
-  val facingRight: Boolean = true,
-  val hp: Int = MAX_HP,
-  val maxHp: Int = MAX_HP,
-  val targetX: Float? = null,
-  val pose: HeroPose = HeroPose.IDLE,
-  val poseTimer: Float = 0f,
-  val runPhase: Float = 0f,
-  val invulnTimer: Float = 0f,
-  val throwCooldown: Float = 0f,
-  val slashFlash: Float = 0f,
-  val slashDirectionRight: Boolean = true,
-  val scarfPhase: Float = 0f,
-  val hurtFlash: Float = 0f,
-  val healStreak: Int = 0,
-  val blinkStartX: Float = 0f,
-  val blinkEndX: Float = 0f,
-  val blinkTimer: Float = 0f,
-  val blinkDuration: Float = 0.055f,
-  val blinkEndFacingRight: Boolean = true,
-  val blinkGlow: Float = 0f,
-  val maxThrowCooldown: Float = 0.18f,
+@Immutable
+data class UpgradeLevels(
+  val tank: Int = 0,
+  val thick: Int = 0,
+  val sticky: Int = 0,
+  val magnet: Int = 0,
+  val lights: Int = 0,
 ) {
-  companion object {
-    const val MAX_HP = 3
+  fun levelOf(type: UpgradeType): Int = when (type) {
+    UpgradeType.TANK -> tank
+    UpgradeType.THICK -> thick
+    UpgradeType.STICKY -> sticky
+    UpgradeType.MAGNET -> magnet
+    UpgradeType.LIGHTS -> lights
+  }
+
+  fun withIncrement(type: UpgradeType): UpgradeLevels = when (type) {
+    UpgradeType.TANK -> copy(tank = (tank + 1).coerceAtMost(type.maxLevel))
+    UpgradeType.THICK -> copy(thick = (thick + 1).coerceAtMost(type.maxLevel))
+    UpgradeType.STICKY -> copy(sticky = (sticky + 1).coerceAtMost(type.maxLevel))
+    UpgradeType.MAGNET -> copy(magnet = (magnet + 1).coerceAtMost(type.maxLevel))
+    UpgradeType.LIGHTS -> copy(lights = (lights + 1).coerceAtMost(type.maxLevel))
   }
 }
 
-data class Enemy(
-  val id: Long,
-  val type: EnemyType,
-  val x: Float,
-  val facingRight: Boolean,
-  val hp: Int,
-  val maxHp: Int,
-  val walkPhase: Float,
-  val hitFlash: Float = 0f,
-  val squash: Float = 0f,
-  val knockbackVx: Float = 0f,
-  val bobOffset: Float = 0f,
+data class PlayerBike(
+  val x: Float = 0.72f,
+  val targetX: Float = 0.72f,
+  val screenY: Float = 0.72f,
+  val tiltDeg: Float = 0f,
+  val distance: Float = 0f,
+  val speed: Float = 0f,
+  val oil: Float = 1f,
+  val maxOil: Float = 1f,
+  val isSprayingOil: Boolean = false,
+  val bumpTimer: Float = 0f,
+  val wobblePhase: Float = 0f,
 )
 
-data class SwordProjectile(
-  val id: Long,
+data class RivalBike(
+  val id: Int,
+  val colorIndex: Int,
   val x: Float,
-  val directionRight: Boolean,
-  val speed: Float = 2.95f,
-  val life: Float = 0.72f,
-  val trailAlpha: Float = 1f,
-  val piercedEnemyIds: MutableSet<Long> = mutableSetOf(),
-  val hasTriggeredBlink: Boolean = false,
+  val targetX: Float,
+  val distance: Float,
+  val baseSpeed: Float,
+  val aiTimer: Float = 1.2f,
+  val tiltDeg: Float = 0f,
+  val spinTimer: Float = 0f,
+  val spinAngle: Float = 0f,
+  val oilHitCooldown: Float = 0f,
 )
 
-enum class ParticleShape {
-  CIRCLE,
-  TRIANGLE_SHARD,
-  STAR_4PT,
-}
-
-data class FloatingHorn(
+data class OilPuddle(
   val id: Long,
   val x: Float,
-  val y: Float,
-  val vx: Float,
-  val vy: Float,
+  val distance: Float,
+  val radiusNorm: Float,
+  val isPink: Boolean,
   val age: Float = 0f,
-  val collected: Boolean = false,
-  val rotation: Float = 0f,
+)
+
+data class CoinItem(
+  val id: Long,
+  val x: Float,
+  val distance: Float,
+  val phase: Float = 0f,
+  val valueBarrels: Int = 5,
+  val valueScore: Int = 40,
+)
+
+data class SideProp(
+  val x: Float,
+  val distance: Float,
+  val radiusNorm: Float,
+  val isAmberOrb: Boolean,
+  val seed: Float,
 )
 
 data class Particle(
   val x: Float,
-  val y: Float,
+  val screenY: Float,
   val vx: Float,
   val vy: Float,
   val size: Float,
   val colorArgb: Long,
   val life: Float,
   val maxLife: Float,
-  val gravity: Float = 0.9f,
-  val shape: ParticleShape = ParticleShape.CIRCLE,
-  val rotation: Float = 0f,
-  val rotSpeed: Float = 0f,
 )
 
-data class FloatingText(
+data class FloatingCallout(
   val id: Long,
   val text: String,
   val x: Float,
-  val y: Float,
+  val screenY: Float,
   val age: Float = 0f,
-  val maxAge: Float = 0.72f,
-  val isCombo: Boolean = false,
-  val isHealing: Boolean = false,
-  val isCallout: Boolean = false,
-)
-
-data class TargetMarker(
-  val x: Float,
-  val age: Float = 0f,
-  val maxAge: Float = 0.55f,
-  val isEnemyLock: Boolean = false,
-)
-
-data class AmbientMote(
-  val x: Float,
-  val y: Float,
-  val size: Float,
-  val speedX: Float,
-  val speedY: Float,
-  val phase: Float,
-)
-
-data class SlashArc(
-  val x: Float,
-  val facingRight: Boolean,
-  val age: Float = 0f,
-  val maxAge: Float = 0.22f,
-)
-
-data class LightSplash(
-  val x: Float,
-  val yHeightScale: Float = 0.96f,
-  val directionRight: Boolean,
-  val isImpact: Boolean = false,
-  val age: Float = 0f,
-  val maxAge: Float = 0.28f,
-)
-
-data class BlinkTrail(
-  val fromX: Float,
-  val toX: Float,
-  val directionRight: Boolean,
-  val age: Float = 0f,
-  val maxAge: Float = 0.34f,
-)
-
-data class SpinningSword(
-  val x: Float,
-  val y: Float,
-  val vx: Float,
-  val vy: Float,
-  val rotation: Float = -35f,
-  val rotSpeed: Float = 620f,
-  val age: Float = 0f,
-  val maxAge: Float = 0.45f,
+  val maxAge: Float = 0.75f,
+  val isPink: Boolean = false,
 )
 
 @Immutable
@@ -201,18 +138,15 @@ data class GameHudState(
   val phase: GamePhase = GamePhase.TITLE,
   val score: Int = 0,
   val bestScore: Int = 0,
-  val horns: Int = 0,
-  val totalHorns: Int = 0,
-  val combo: Int = 0,
-  val stage: Int = 1,
-  val stageProgress: Float = 0f,
-  val isBossActive: Boolean = false,
+  val raceBarrels: Int = 0,
+  val garageBarrels: Int = 0,
+  val position: Int = 8,
+  val totalRacers: Int = 9,
+  val progress: Float = 0f,
+  val oilFraction: Float = 1f,
+  val isSprayingOil: Boolean = false,
   val isNewRecord: Boolean = false,
+  val finishBonusBarrels: Int = 0,
   val soundEnabled: Boolean = true,
-  val showHint: Boolean = true,
-  val showHowToPlay: Boolean = false,
-  val bannerText: String? = null,
-  val bannerAlpha: Float = 0f,
-  val hp: Int = HeroState.MAX_HP,
-  val maxHp: Int = HeroState.MAX_HP,
+  val upgrades: UpgradeLevels = UpgradeLevels(),
 )

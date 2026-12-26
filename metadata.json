@@ -1,6 +1,6 @@
 {
-  "name": "Tebas Senja",
-  "description": "Game aksi arcade lempar pedang dan tebas monster tanduk di dunia senja yang hangat.",
+  "name": "Balap Oli",
+  "description": "Game balap motor retro top-down dengan jejak oli warna-warni, koin emas, dan upgrade garasi.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

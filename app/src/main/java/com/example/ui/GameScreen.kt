@@ -37,7 +37,6 @@ fun GameScreen(
   val lifecycleOwner = LocalLifecycleOwner.current
   val frameTickState = remember { mutableLongStateOf(0L) }
 
-  // Attach haptics cleanly
   DisposableEffect(haptics) {
     viewModel.attachHapticCallback { isHeavy ->
       haptics.performHapticFeedback(
@@ -49,7 +48,6 @@ fun GameScreen(
     }
   }
 
-  // Auto-pause when the app leaves foreground
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_PAUSE) {
@@ -62,21 +60,17 @@ fun GameScreen(
     }
   }
 
-  // System back button handling for sub-states
-  BackHandler(enabled = hud.showHowToPlay) {
-    viewModel.setShowHowToPlay(false)
-  }
-  BackHandler(enabled = !hud.showHowToPlay && hud.phase == GamePhase.PLAYING) {
+  BackHandler(enabled = hud.phase == GamePhase.PLAYING) {
     viewModel.pauseGame()
   }
-  BackHandler(enabled = !hud.showHowToPlay && hud.phase == GamePhase.PAUSED) {
+  BackHandler(enabled = hud.phase == GamePhase.PAUSED) {
     viewModel.resumeGame()
   }
-  BackHandler(enabled = !hud.showHowToPlay && hud.phase == GamePhase.GAME_OVER) {
+  BackHandler(enabled = hud.phase == GamePhase.FINISHED) {
     viewModel.returnToTitle()
   }
 
-  // Display-synced 60fps+ simulation loop; stops cleanly while paused to save CPU & battery
+  // Zero-recomposition 60fps+ simulation loop; stops cleanly while paused
   LaunchedEffect(hud.phase) {
     if (hud.phase == GamePhase.PAUSED) return@LaunchedEffect
     var lastFrameNanos = withFrameNanos { it }
@@ -97,21 +91,17 @@ fun GameScreen(
         if (hud.phase == GamePhase.PLAYING) {
           awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true)
-            val normX = (down.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-            val normY = (down.position.y / size.height.toFloat()).coerceIn(0f, 1f)
-            viewModel.onArenaTap(normX = normX, normY = normY, isDrag = false)
+            viewModel.steerTo((down.position.x / size.width.toFloat()).coerceIn(0f, 1f))
             down.consume()
 
-            var dragging = true
-            while (dragging) {
+            var active = true
+            while (active) {
               val event = awaitPointerEvent()
               val change = event.changes.firstOrNull { it.id == down.id }
               if (change == null || !change.pressed) {
-                dragging = false
+                active = false
               } else {
-                val dx = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                val dy = (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
-                viewModel.onArenaTap(normX = dx, normY = dy, isDrag = true)
+                viewModel.steerTo((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
                 change.consume()
               }
             }
@@ -119,22 +109,20 @@ fun GameScreen(
         }
       },
   ) {
-    // Full-screen animated cel-shaded world canvas (invalidates draw pass only!)
     GameWorldCanvas(
       engine = viewModel.engine,
       frameTickProvider = { frameTickState.longValue },
     )
 
-    // In-game HUD visible while playing or paused
     if (hud.phase == GamePhase.PLAYING || hud.phase == GamePhase.PAUSED) {
       PlayingHudOverlay(
         hud = hud,
         onPause = viewModel::pauseGame,
         onToggleSound = viewModel::toggleSound,
+        onOilPressChanged = viewModel::setSprayingOil,
       )
     }
 
-    // Live-world Title Overlay
     AnimatedVisibility(
       visible = hud.phase == GamePhase.TITLE,
       enter = fadeIn(),
@@ -142,13 +130,11 @@ fun GameScreen(
     ) {
       TitleOverlay(
         hud = hud,
-        onStart = viewModel::startGame,
+        onStart = viewModel::startRace,
         onToggleSound = viewModel::toggleSound,
-        onShowHelp = { viewModel.setShowHowToPlay(true) },
       )
     }
 
-    // Pause Modal
     AnimatedVisibility(
       visible = hud.phase == GamePhase.PAUSED,
       enter = fadeIn(),
@@ -156,32 +142,20 @@ fun GameScreen(
     ) {
       PauseOverlay(
         onResume = viewModel::resumeGame,
-        onRestart = viewModel::startGame,
+        onRestart = viewModel::startRace,
         onMenu = viewModel::returnToTitle,
       )
     }
 
-    // Game Over Modal
     AnimatedVisibility(
-      visible = hud.phase == GamePhase.GAME_OVER,
+      visible = hud.phase == GamePhase.FINISHED,
       enter = fadeIn(),
       exit = fadeOut(),
     ) {
-      GameOverOverlay(
+      FinishGarageOverlay(
         hud = hud,
-        onPlayAgain = viewModel::startGame,
-        onMenu = viewModel::returnToTitle,
-      )
-    }
-
-    // How to Play Modal
-    AnimatedVisibility(
-      visible = hud.showHowToPlay,
-      enter = fadeIn(),
-      exit = fadeOut(),
-    ) {
-      HowToPlayDialog(
-        onDismiss = { viewModel.setShowHowToPlay(false) },
+        onBuyUpgrade = viewModel::buyUpgrade,
+        onPlayAgain = viewModel::startRace,
       )
     }
   }

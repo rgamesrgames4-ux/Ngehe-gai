@@ -1,4 +1,4 @@
-name: Build Tebas Senja APK
+name: Build Balap Oli APK
 
 on:
   push:
@@ -24,7 +24,6 @@ jobs:
           set +e
           set +o pipefail
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_ROOT"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
@@ -73,6 +72,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Tebas-Senja-APK
+          name: Balap-Oli-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

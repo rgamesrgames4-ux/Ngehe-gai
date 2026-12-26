@@ -14,11 +14,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
   val engine: GameEngine = GameEngine(
     bestScore = prefs.bestScore,
-    totalHorns = prefs.totalHorns,
+    garageBarrels = prefs.garageBarrels,
     soundEnabled = prefs.soundEnabled,
+    upgrades = prefs.upgrades,
     onSoundEvent = { event -> soundEffects.play(event) },
-    onBestScoreChanged = { newBest -> prefs.bestScore = newBest },
-    onTotalHornsChanged = { total -> prefs.totalHorns = total },
+    onBestScoreChanged = { prefs.bestScore = it },
+    onGarageBarrelsChanged = { prefs.garageBarrels = it },
+    onUpgradesChanged = { prefs.upgrades = it },
     onHapticPulse = { isHeavy -> hapticCallback?.invoke(isHeavy) },
   )
 
@@ -28,7 +30,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     hapticCallback = callback
   }
 
-  fun startGame() = engine.startNewGame()
+  fun startRace() = engine.startNewRace()
 
   fun pauseGame() = engine.pauseGame()
 
@@ -42,11 +44,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     engine.setSoundEnabled(next)
   }
 
-  fun setShowHowToPlay(show: Boolean) = engine.setShowHowToPlay(show)
+  fun steerTo(normX: Float) = engine.setSteerTargetX(normX)
 
-  fun onArenaTap(normX: Float, normY: Float, isDrag: Boolean = false) {
-    engine.onArenaTap(normX, normY, isDrag)
-  }
+  fun setSprayingOil(active: Boolean) = engine.setSprayingOil(active)
+
+  fun buyUpgrade(type: UpgradeType) = engine.buyUpgrade(type)
 
   fun tick(dt: Float) = engine.tick(dt)
 }

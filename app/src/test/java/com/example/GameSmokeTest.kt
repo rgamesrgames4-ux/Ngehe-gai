@@ -4,10 +4,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import com.example.game.Enemy
-import com.example.game.EnemyType
 import com.example.game.GameEngine
 import com.example.game.GamePhase
+import com.example.game.RivalBike
+import com.example.game.UpgradeLevels
+import com.example.game.UpgradeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,6 +32,7 @@ class GameSmokeTest {
     composeRule.onNodeWithTag("start_game_button").performClick()
     composeRule.mainClock.advanceTimeBy(120L)
     composeRule.onNodeWithTag("pause_button").assertIsDisplayed()
+    composeRule.onNodeWithTag("oil_spray_button").assertIsDisplayed()
     composeRule.onNodeWithTag("pause_button").performClick()
     composeRule.mainClock.advanceTimeBy(120L)
     composeRule.onNodeWithTag("resume_button").assertIsDisplayed()
@@ -40,44 +42,56 @@ class GameSmokeTest {
   }
 
   @Test
-  fun swordShotTriggersLightSplashAndBlinkFollowThrough() {
+  fun oilSlickSlipsRivalAndUpgradePurchases() {
     val events = mutableListOf<String>()
+    var savedBarrels = 100
+    var savedUpgrades = UpgradeLevels()
+
     val engine = GameEngine(
       bestScore = 0,
-      totalHorns = 0,
+      garageBarrels = savedBarrels,
       soundEnabled = false,
+      upgrades = savedUpgrades,
       onSoundEvent = { events.add(it.name) },
       onBestScoreChanged = {},
-      onTotalHornsChanged = {},
+      onGarageBarrelsChanged = { savedBarrels = it },
+      onUpgradesChanged = { savedUpgrades = it },
       onHapticPulse = {},
     )
-    engine.startNewGame()
+
+    engine.startNewRace()
     assertEquals(GamePhase.PLAYING, engine.phase)
-    engine.enemies.clear()
-    engine.enemies.add(
-      Enemy(
-        id = 99L,
-        type = EnemyType.NORMAL,
-        x = 0.78f,
-        facingRight = false,
-        hp = 1,
-        maxHp = 1,
-        walkPhase = 0f,
+
+    // Place a single rival slightly behind the player in the same lane
+    engine.rivals.clear()
+    engine.rivals.add(
+      RivalBike(
+        id = 77,
+        colorIndex = 0,
+        x = engine.player.x,
+        targetX = engine.player.x,
+        distance = engine.player.distance - 18f,
+        baseSpeed = 160f,
       ),
     )
 
-    // Tap directly on the distant monster -> shoots sword + spawns muzzle light splash
-    engine.onArenaTap(normX = 0.78f, normY = 0.72f, isDrag = false)
-    assertTrue("Expected sword projectile to launch", engine.projectiles.isNotEmpty())
-    assertTrue("Expected muzzle light splash", engine.lightSplashes.isNotEmpty())
-
-    // Advance frames until sword hits monster and hero blinks across
+    // Spray oil behind the player and step the simulation until the rival hits it
+    engine.setSprayingOil(true)
     repeat(30) {
       engine.tick(0.016f)
     }
 
-    assertTrue("Expected hero to blink toward enemy X", engine.hero.x > 0.6f)
-    assertTrue("Expected score increase after blink strike", engine.score > 0)
-    assertTrue("Expected BLINK_DASH sound event", "BLINK_DASH" in events)
+    assertTrue("Expected oil puddles to spawn", engine.oilPuddles.isNotEmpty())
+    assertTrue("Expected rival to slip on oil", engine.rivals.any { it.spinTimer > 0f })
+    assertTrue("Expected score increase after rival slip", engine.score >= 150)
+    assertTrue("Expected raceBarrels reward from rival slip", engine.raceBarrels > 0)
+    assertTrue("Expected RIVAL_SLIP sound event", "RIVAL_SLIP" in events)
+
+    // Purchase Tank upgrade (cost 30 barrels)
+    val bought = engine.buyUpgrade(UpgradeType.TANK)
+    assertTrue("Expected TANK upgrade purchase to succeed", bought)
+    assertEquals(70, savedBarrels)
+    assertEquals(1, savedUpgrades.tank)
+    assertTrue("Expected UPGRADE sound event", "UPGRADE" in events)
   }
 }

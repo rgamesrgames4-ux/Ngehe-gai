@@ -4,24 +4,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-private val SunsetColorScheme = darkColorScheme(
-  primary = SwordCyan,
-  onPrimary = OutlineEspresso,
-  primaryContainer = GroundTop,
+private val RetroPopColorScheme = darkColorScheme(
+  primary = GoldCoin,
+  onPrimary = OutlineNavy,
+  primaryContainer = HudCardBg,
   onPrimaryContainer = CreamText,
-  secondary = ComboAmber,
-  onSecondary = OutlineEspresso,
-  secondaryContainer = ProgressBarTrack,
+  secondary = HotPink,
+  onSecondary = CreamText,
+  secondaryContainer = TealAction,
   onSecondaryContainer = CreamText,
-  tertiary = HeroRed,
-  onTertiary = CreamText,
-  background = SunsetSkyTop,
+  tertiary = TealOil,
+  onTertiary = OutlineNavy,
+  background = GrassMint,
   onBackground = CreamText,
-  surface = GroundDeep,
+  surface = HudCardBg,
   onSurface = CreamText,
-  surfaceVariant = ProgressBarTrack,
-  onSurfaceVariant = SunsetSunCream,
-  outline = OutlineEspresso,
+  surfaceVariant = AsphaltBase,
+  onSurfaceVariant = CreamText,
+  outline = OutlineNavy,
 )
 
 @Composable
@@ -29,7 +29,7 @@ fun TebasSenjaTheme(
   content: @Composable () -> Unit,
 ) {
   MaterialTheme(
-    colorScheme = SunsetColorScheme,
+    colorScheme = RetroPopColorScheme,
     typography = Typography,
     content = content,
   )
