@@ -134,6 +134,11 @@ data class FloatingCallout(
   val isPink: Boolean = false,
 )
 
+data class WreckMark(
+  val x: Float,
+  val distance: Float,
+)
+
 @Immutable
 data class GameHudState(
   val phase: GamePhase = GamePhase.TITLE,

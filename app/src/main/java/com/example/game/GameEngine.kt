@@ -33,6 +33,7 @@ class GameEngine(
     const val RACE_LENGTH = 3600f
     const val VISIBLE_METERS_AHEAD = 360f
     const val VISIBLE_METERS_BEHIND = 140f
+    const val TURBO_SPEED_MULTIPLIER = 20f
   }
 
   private val _hudState = MutableStateFlow(
@@ -57,6 +58,7 @@ class GameEngine(
   val sideProps = mutableListOf<SideProp>()
   val particles = mutableListOf<Particle>()
   val callouts = mutableListOf<FloatingCallout>()
+  val wreckMarks = mutableListOf<WreckMark>()
 
   var worldTime: Float = 0f
     private set
@@ -93,6 +95,7 @@ class GameEngine(
   private var rightTapCount = 0
   private var leftReadyTimer = 0f
   private var tapGapTimer = 0f
+  private var prevPlayerDistance = 0f
 
   private val laneCenters = List(4) { i ->
     ROAD_LEFT + ROAD_WIDTH * (0.125f + i * 0.25f)
@@ -162,6 +165,7 @@ class GameEngine(
     sideProps.clear()
     particles.clear()
     callouts.clear()
+    wreckMarks.clear()
 
     score = 0
     raceBarrels = 0
@@ -175,12 +179,13 @@ class GameEngine(
     coinSpawnDistance = 110f
     sidePropDistance = 0f
     finishScrollTimer = 0f
-    spawnProtectionTimer = 1.2f
+    spawnProtectionTimer = 0.8f
     shieldFlashTimer = 0f
     leftTapCount = 0
     rightTapCount = 0
     leftReadyTimer = 0f
     tapGapTimer = 0f
+    prevPlayerDistance = 0f
 
     spawnRivals(baseDistance = 0f)
     seedInitialProps(-120f)
@@ -288,16 +293,20 @@ class GameEngine(
 
   private fun activateTurboStabil() {
     turboStabilActive = true
+    player = player.copy(
+      speed = (player.speed * 4f).coerceAtLeast(640f),
+      bumpTimer = 0f,
+    )
     leftTapCount = 0
     rightTapCount = 0
     leftReadyTimer = 0f
     tapGapTimer = 0f
-    screenShake = screenShake.coerceAtLeast(0.28f)
+    screenShake = screenShake.coerceAtLeast(0.32f)
     onSoundEvent(GameSoundEvent.UPGRADE)
     onHapticPulse(true)
-    repeat(20) {
+    repeat(24) {
       val angle = Random.nextFloat() * 6.283f
-      val spd = 0.14f + Random.nextFloat() * 0.24f
+      val spd = 0.14f + Random.nextFloat() * 0.28f
       particles.add(
         Particle(
           x = player.x,
@@ -314,7 +323,7 @@ class GameEngine(
     callouts.add(
       FloatingCallout(
         id = nextId++,
-        text = "TURBO STABIL!",
+        text = "TURBO 20x!",
         x = player.x.coerceIn(0.26f, 0.74f),
         screenY = player.screenY - 0.10f,
         maxAge = 1.05f,
@@ -485,19 +494,24 @@ class GameEngine(
       }
     }
 
+    prevPlayerDistance = player.distance
     updatePlayer(dt)
     updateOilSlick(dt)
     updateRivals(dt)
-    if (isWrecked) return
     updateCoins(dt)
     updateParticles(dt)
     updateCallouts(dt)
     trimBehindPlayer(player.distance)
 
-    // Keep side scenery & coins ahead of player
-    while (sidePropDistance < player.distance + 560f) {
+    // Keep side scenery & coins ahead of player (capped per frame for 20x safety)
+    var spawnedProps = 0
+    while (sidePropDistance < player.distance + 560f && spawnedProps < 20) {
       spawnSidePropPair(sidePropDistance)
       sidePropDistance += 85f + Random.nextFloat() * 55f
+      spawnedProps++
+    }
+    if (sidePropDistance < player.distance - 100f) {
+      sidePropDistance = player.distance + 40f
     }
     if (coinSpawnDistance < player.distance + 460f && coinSpawnDistance < RACE_LENGTH - 90f) {
       spawnCoinStrip(coinSpawnDistance)
@@ -531,14 +545,15 @@ class GameEngine(
     var p = player
     val bumpDecay = (p.bumpTimer - dt).coerceAtLeast(0f)
     val lightsBoost = if (upgrades.lights > 0) 1.07f else 1.0f
-    val turboBoost = if (turboStabilActive) 1.42f else 1.0f
+    val turboBoost = if (turboStabilActive) TURBO_SPEED_MULTIPLIER else 1.0f
     val targetSpeed = (if (bumpDecay > 0f && !turboStabilActive) 92f else 156f) * lightsBoost * turboBoost
-    val newSpeed = p.speed + (targetSpeed - p.speed) * (dt * 4.5f).coerceAtMost(1f)
+    val accelRate = if (turboStabilActive) 9.0f else 4.5f
+    val newSpeed = p.speed + (targetSpeed - p.speed) * (dt * accelRate).coerceAtMost(1f)
     val diffX = p.targetX - p.x
-    val maxStep = (if (turboStabilActive) 1.15f else 0.92f) * dt
+    val maxStep = (if (turboStabilActive) 1.25f else 0.92f) * dt
     val dx = diffX.coerceIn(-maxStep, maxStep)
     val nx = (p.x + dx).coerceIn(PLAYER_MIN_X, PLAYER_MAX_X)
-    val maxTilt = if (turboStabilActive) 9f else 18f
+    val maxTilt = if (turboStabilActive) 8f else 18f
     val tilt = (diffX * 195f).coerceIn(-maxTilt, maxTilt)
 
     // Oil consumption & slow automatic refill
@@ -628,12 +643,16 @@ class GameEngine(
         }
       } else {
         spinA = 0f
-        // Gentle catch-up pacing so the pack stays competitive and fun
+        // Rivals stay at normal speed during Turbo Stabil so player truly zooms 20x faster!
         val distDelta = r.distance - player.distance
-        val paceFactor = when {
-          distDelta > 420f -> 0.88f
-          distDelta < -220f -> 1.18f
-          else -> 1.0f
+        val paceFactor = if (turboStabilActive) {
+          1.0f
+        } else {
+          when {
+            distDelta > 420f -> 0.88f
+            distDelta < -220f -> 1.18f
+            else -> 1.0f
+          }
         }
         effectiveSpeed = r.baseSpeed * paceFactor
       }
@@ -682,69 +701,89 @@ class GameEngine(
         onHapticPulse(false)
       }
 
-      // Check rival collision with player bike
-      var deflectedX = nx
-      var deflectedTargetX = nextTargetX
-      if (spawnProtectionTimer <= 0f && spinT <= 0f && abs(nd - player.distance) < 34f && abs(nx - player.x) < 0.068f) {
+      // Check rival collision with player bike (swept range prevents tunneling at 20x speed!)
+      val minHitDist = minOf(prevPlayerDistance, player.distance) - 38f
+      val maxHitDist = maxOf(prevPlayerDistance, player.distance) + 38f
+      val collidesWithPlayer = nd in minHitDist..maxHitDist && abs(nx - player.x) < 0.072f
+      var rivalDestroyed = false
+
+      if (collidesWithPlayer && (turboStabilActive || (spawnProtectionTimer <= 0f && player.bumpTimer <= 0f && spinT <= 0f))) {
         if (turboStabilActive) {
-          // Turbo Stabil: player cannot be pushed or wrecked — rival bounces off instead!
-          val pushDir = if (nx >= player.x) 1f else -1f
-          deflectedX = (nx + pushDir * 0.08f).coerceIn(PLAYER_MIN_X, PLAYER_MAX_X)
-          deflectedTargetX = deflectedX
-          spinT = 1.25f
-          shieldFlashTimer = 0.35f
-          screenShake = screenShake.coerceAtLeast(0.18f)
-          onSoundEvent(GameSoundEvent.RIVAL_SLIP)
-          onHapticPulse(false)
-          repeat(10) {
+          // Turbo Stabil: player cannot be pushed — the RIVAL motorcycle gets destroyed!
+          rivalDestroyed = true
+          wreckMarks.add(WreckMark(x = nx, distance = nd))
+          score += 300
+          raceBarrels += 25
+          screenShake = screenShake.coerceAtLeast(0.55f)
+          onSoundEvent(GameSoundEvent.BUMP)
+          onHapticPulse(true)
+          val sy = distanceToScreenY(nd).coerceIn(0.18f, 0.84f)
+          repeat(22) {
+            val angle = Random.nextFloat() * 6.283f
+            val spd = 0.08f + Random.nextFloat() * 0.34f
+            val c = when (it % 4) {
+              0 -> 0xFFF25C54
+              1 -> 0xFFF6C343
+              2 -> 0xFFE46095
+              else -> 0xFF1F273B
+            }
             particles.add(
               Particle(
-                x = (player.x + nx) * 0.5f,
-                screenY = player.screenY,
-                vx = (Random.nextFloat() - 0.5f) * 0.28f,
-                vy = (Random.nextFloat() - 0.5f) * 0.22f,
-                size = 5.5f,
-                colorArgb = if (it % 2 == 0) 0xFF3FC5BE else 0xFFF6C343,
-                life = 0.30f,
-                maxLife = 0.30f,
+                x = nx,
+                screenY = sy,
+                vx = kotlin.math.cos(angle) * spd,
+                vy = kotlin.math.sin(angle) * spd,
+                size = 6f + Random.nextFloat() * 6f,
+                colorArgb = c,
+                life = 0.45f + Random.nextFloat() * 0.25f,
+                maxLife = 0.70f,
               ),
             )
           }
           callouts.add(
             FloatingCallout(
               id = nextId++,
-              text = "STABIL!",
+              text = "HANCUR! +300",
+              x = nx.coerceIn(0.22f, 0.78f),
+              screenY = sy - 0.05f,
+              maxAge = 0.9f,
+              isPink = true,
+            ),
+          )
+        } else {
+          // Normal mode: gentle bump/knockback — player motorcycle stays intact!
+          player = player.copy(bumpTimer = 0.45f)
+          val pushDir = if (player.x >= nx) 1f else -1f
+          player = player.copy(targetX = (player.x + pushDir * 0.12f).coerceIn(PLAYER_MIN_X, PLAYER_MAX_X))
+          screenShake = screenShake.coerceAtLeast(0.38f)
+          onSoundEvent(GameSoundEvent.BUMP)
+          onHapticPulse(true)
+          callouts.add(
+            FloatingCallout(
+              id = nextId++,
+              text = "NABRAK!",
               x = player.x.coerceIn(0.22f, 0.78f),
               screenY = player.screenY - 0.06f,
               isPink = false,
             ),
           )
-        } else {
-          // Normal mode: getting pushed destroys the player's motorcycle!
-          updated.add(r.copy(x = nx, targetX = nextTargetX, distance = nd))
-          val hitIndex = rivals.indexOfFirst { it.id == r0.id }
-          if (hitIndex >= 0 && hitIndex + 1 < rivals.size) {
-            updated.addAll(rivals.subList(hitIndex + 1, rivals.size))
-          }
-          rivals.clear()
-          rivals.addAll(updated)
-          wreckPlayer()
-          return
         }
       }
 
-      updated.add(
-        r.copy(
-          x = deflectedX,
-          targetX = deflectedTargetX,
-          distance = nd,
-          aiTimer = aiT,
-          tiltDeg = r.tiltDeg + (tilt - r.tiltDeg) * (dt * 10f).coerceAtMost(1f),
-          spinTimer = spinT,
-          spinAngle = spinA,
-          oilHitCooldown = if (triggeredSlip || (turboStabilActive && shieldFlashTimer > 0.3f)) slipDuration + 0.8f else hitCd,
-        ),
-      )
+      if (!rivalDestroyed) {
+        updated.add(
+          r.copy(
+            x = nx,
+            targetX = nextTargetX,
+            distance = nd,
+            aiTimer = aiT,
+            tiltDeg = r.tiltDeg + (tilt - r.tiltDeg) * (dt * 10f).coerceAtMost(1f),
+            spinTimer = spinT,
+            spinAngle = spinA,
+            oilHitCooldown = if (triggeredSlip) slipDuration + 0.8f else hitCd,
+          ),
+        )
+      }
     }
     rivals.clear()
     rivals.addAll(updated)
@@ -770,7 +809,9 @@ class GameEngine(
         )
       }
 
-      if (abs(c.x - player.x) < 0.066f && abs(c.distance - player.distance) < 34f) {
+      val coinMinDist = minOf(prevPlayerDistance, player.distance) - 36f
+      val coinMaxDist = maxOf(prevPlayerDistance, player.distance) + 36f
+      if (abs(c.x - player.x) < 0.066f && c.distance in coinMinDist..coinMaxDist) {
         raceBarrels += c.valueBarrels
         score += c.valueScore
         // Small oil sip refill on every coin!
@@ -825,65 +866,12 @@ class GameEngine(
     emitHud(force = true)
   }
 
-  private fun wreckPlayer() {
-    if (phase != GamePhase.PLAYING) return
-    isWrecked = true
-    phase = GamePhase.FINISHED
-    player = player.copy(isWrecked = true, isSprayingOil = false, speed = 0f, bumpTimer = 0.5f)
-    position = computeRank()
-    finishBonusBarrels = 0
-    if (raceBarrels > 0) {
-      garageBarrels += raceBarrels
-      onGarageBarrelsChanged(garageBarrels)
-    }
-    if (score > bestScore) {
-      bestScore = score
-      isNewRecord = true
-      onBestScoreChanged(bestScore)
-    }
-    screenShake = 0.95f
-    repeat(32) {
-      val angle = Random.nextFloat() * 6.283f
-      val spd = 0.08f + Random.nextFloat() * 0.34f
-      val c = when (it % 4) {
-        0 -> 0xFFF25C54
-        1 -> 0xFFF6C343
-        2 -> 0xFFE46095
-        else -> 0xFF1F273B
-      }
-      particles.add(
-        Particle(
-          x = player.x,
-          screenY = player.screenY,
-          vx = kotlin.math.cos(angle) * spd,
-          vy = kotlin.math.sin(angle) * spd,
-          size = 6f + Random.nextFloat() * 7f,
-          colorArgb = c,
-          life = 0.55f + Random.nextFloat() * 0.3f,
-          maxLife = 0.85f,
-        ),
-      )
-    }
-    callouts.add(
-      FloatingCallout(
-        id = nextId++,
-        text = "HANCUR!",
-        x = player.x.coerceIn(0.24f, 0.76f),
-        screenY = player.screenY - 0.08f,
-        maxAge = 1.1f,
-        isPink = true,
-      ),
-    )
-    onSoundEvent(GameSoundEvent.BUMP)
-    onHapticPulse(true)
-    emitHud(force = true)
-  }
-
   private fun trimBehindPlayer(refDistance: Float) {
     val cutoff = refDistance - VISIBLE_METERS_BEHIND - 40f
     oilPuddles.removeAll { it.distance < cutoff }
     sideProps.removeAll { it.distance < cutoff - 60f }
     coins.removeAll { it.distance < cutoff }
+    wreckMarks.removeAll { it.distance < cutoff }
   }
 
   private fun updateParticles(dt: Float) {

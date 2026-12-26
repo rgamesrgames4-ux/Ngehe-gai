@@ -96,7 +96,7 @@ class GameSmokeTest {
   }
 
   @Test
-  fun turboStabilComboPreventsWreckAndBoostsSpeedWhileNormalBumpWrecks() {
+  fun turboStabilComboGives20xSpeedAndDestroysRivalsNotPlayer() {
     val engine = GameEngine(
       bestScore = 0,
       garageBarrels = 0,
@@ -109,9 +109,9 @@ class GameSmokeTest {
       onHapticPulse = {},
     )
 
-    // 1. Normal mode: bumping a rival after spawn protection destroys the bike
+    // 1. Normal mode: bumping a rival pushes the player gently, player bike is NOT destroyed
     engine.startNewRace()
-    repeat(85) { engine.tick(0.016f) } // > 1.2s spawn protection
+    repeat(60) { engine.tick(0.016f) } // > 0.8s spawn protection
     engine.rivals.clear()
     engine.rivals.add(
       RivalBike(
@@ -124,12 +124,13 @@ class GameSmokeTest {
       ),
     )
     engine.tick(0.016f)
-    assertTrue("Expected motorcycle to be wrecked on normal bump", engine.isWrecked)
-    assertEquals(GamePhase.FINISHED, engine.phase)
+    assertTrue("Expected player NOT wrecked on normal bump", !engine.player.isWrecked)
+    assertEquals(GamePhase.PLAYING, engine.phase)
+    assertEquals(1, engine.rivals.size)
 
-    // 2. Secret combo: tap 2x empty left, then 3x empty right beside score -> Turbo Stabil!
+    // 2. Secret combo: tap 2x empty left, then 3x empty right beside score -> Turbo Stabil 20x!
     engine.startNewRace()
-    val normalSpeed = engine.player.speed
+    val normalTargetSpeed = 156f
     engine.onArenaTap(normX = 0.20f, normY = 0.12f)
     engine.onArenaTap(normX = 0.22f, normY = 0.14f)
     engine.onArenaTap(normX = 0.80f, normY = 0.12f)
@@ -138,10 +139,11 @@ class GameSmokeTest {
 
     assertTrue("Expected Turbo Stabil to activate", engine.turboStabilActive)
 
-    repeat(90) { engine.tick(0.016f) } // past spawn protection and accelerate
-    assertTrue("Expected Turbo Stabil to increase speed", engine.player.speed > normalSpeed * 1.25f)
+    repeat(30) { engine.tick(0.016f) } // accelerate (~0.48s)
+    assertTrue("Expected player speed near 20x normal (${engine.player.speed})", engine.player.speed >= normalTargetSpeed * 19f)
 
     val stableTargetX = engine.player.targetX
+    val scoreBeforeSmash = engine.score
     engine.rivals.clear()
     engine.rivals.add(
       RivalBike(
@@ -149,15 +151,16 @@ class GameSmokeTest {
         colorIndex = 1,
         x = engine.player.x,
         targetX = engine.player.x,
-        distance = engine.player.distance,
-        baseSpeed = engine.player.speed,
+        distance = engine.player.distance + 15f,
+        baseSpeed = 130f,
       ),
     )
     engine.tick(0.016f)
 
-    assertTrue("Expected bike NOT wrecked during Turbo Stabil", !engine.isWrecked)
     assertEquals(GamePhase.PLAYING, engine.phase)
     assertEquals(stableTargetX, engine.player.targetX, 0.0001f)
-    assertTrue("Expected colliding rival to spin out", engine.rivals.any { it.spinTimer > 0f })
+    assertTrue("Expected colliding rival motorcycle to be destroyed", engine.rivals.isEmpty())
+    assertTrue("Expected wreck mark recorded on track", engine.wreckMarks.isNotEmpty())
+    assertTrue("Expected +300 bonus score from destroying rival", engine.score >= scoreBeforeSmash + 300)
   }
 }

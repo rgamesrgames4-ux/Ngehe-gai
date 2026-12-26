@@ -578,23 +578,19 @@ fun FinishGarageOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             RetroShadowText(
-              text = when {
-                hud.isWrecked -> stringResource(R.string.label_motor_wrecked)
-                hud.position == 1 -> stringResource(R.string.label_place_winner)
-                else -> stringResource(R.string.label_place_result, hud.position)
+              text = if (hud.position == 1) {
+                stringResource(R.string.label_place_winner)
+              } else {
+                stringResource(R.string.label_place_result, hud.position)
               },
               fontSize = 36.sp,
-              fillColor = if (hud.isWrecked) HotPink else CoralAccent,
-              shadowColor = (if (hud.isWrecked) OutlineNavy else HotPink).copy(alpha = 0.55f),
+              fillColor = CoralAccent,
+              shadowColor = HotPink.copy(alpha = 0.55f),
               shadowOffsetDp = 2f,
             )
 
             Text(
-              text = if (hud.isWrecked) {
-                stringResource(R.string.label_wrecked_subtitle, hud.raceBarrels, hud.garageBarrels)
-              } else {
-                stringResource(R.string.label_receipt, hud.raceBarrels, hud.garageBarrels)
-              },
+              text = stringResource(R.string.label_receipt, hud.raceBarrels, hud.garageBarrels),
               style = MaterialTheme.typography.bodyMedium,
               fontWeight = FontWeight.Bold,
               color = OutlineNavy,

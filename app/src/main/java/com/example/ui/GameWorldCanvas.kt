@@ -141,6 +141,14 @@ fun GameWorldCanvas(
         }
       }
 
+      // 5.5 Scorched craters left where rival motorcycles exploded
+      engine.wreckMarks.forEach { mark ->
+        val sy = engine.distanceToScreenY(mark.distance) * h
+        if (sy > -100f && sy < h + 100f) {
+          drawWreckMark(cx = mark.x * w, cy = sy, unit = bikeUnit)
+        }
+      }
+
       // 6. Flipping golden coins
       engine.coins.forEach { coin ->
         val sy = engine.distanceToScreenY(coin.distance) * h
@@ -170,40 +178,39 @@ fun GameWorldCanvas(
         }
       }
 
-      // 8. Player bike with coral fairing, golden helmet, optional headlight, Turbo Stabil shield, or wreck mark!
+      // 8. Player bike with coral fairing, golden helmet, optional headlight, and 20x Turbo Stabil shield!
       val px = engine.player.x * w
       val py = engine.player.screenY * h
-      if (engine.player.isWrecked) {
-        drawWreckMark(cx = px, cy = py, unit = bikeUnit)
-      } else {
-        if (engine.turboStabilActive) {
-          drawTurboSpeedLines(worldTime = engine.worldTime, roadLeftPx = roadLeftPx, roadRightPx = roadRightPx)
-          val pulse = 1f + sin(engine.worldTime * 14f) * 0.08f
-          val shieldR = bikeUnit * 1.48f * pulse
-          drawCircle(
-            color = TealOil.copy(alpha = 0.22f),
-            radius = shieldR,
-            center = Offset(px, py),
-          )
-          drawCircle(
-            color = GoldCoin.copy(alpha = 0.85f),
-            radius = shieldR,
-            center = Offset(px, py),
-            style = Stroke(width = 4.5f),
-          )
-          // Twin glowing turbo exhaust flames behind rear tire
-          val flameLen = bikeUnit * (0.9f + 0.35f * abs(sin(engine.worldTime * 36f)))
-          drawOval(
-            color = GoldCoin,
-            topLeft = Offset(px - bikeUnit * 0.28f, py + bikeUnit * 0.86f),
-            size = Size(bikeUnit * 0.24f, flameLen),
-          )
-          drawOval(
-            color = TealOil,
-            topLeft = Offset(px + bikeUnit * 0.04f, py + bikeUnit * 0.86f),
-            size = Size(bikeUnit * 0.24f, flameLen),
-          )
-        }
+      if (engine.turboStabilActive) {
+        drawTurboSpeedLines(worldTime = engine.worldTime, roadLeftPx = roadLeftPx, roadRightPx = roadRightPx)
+        val pulse = 1f + sin(engine.worldTime * 18f) * 0.10f
+        val shieldR = bikeUnit * 1.56f * pulse
+        drawCircle(
+          color = TealOil.copy(alpha = 0.25f),
+          radius = shieldR,
+          center = Offset(px, py),
+        )
+        drawCircle(
+          color = GoldCoin.copy(alpha = 0.90f),
+          radius = shieldR,
+          center = Offset(px, py),
+          style = Stroke(width = 5f),
+        )
+        // Twin blazing 20x turbo jet flames behind rear tire
+        val flameLen = bikeUnit * (1.8f + 0.55f * abs(sin(engine.worldTime * 42f)))
+        drawOval(
+          color = GoldCoin,
+          topLeft = Offset(px - bikeUnit * 0.30f, py + bikeUnit * 0.84f),
+          size = Size(bikeUnit * 0.26f, flameLen),
+        )
+        drawOval(
+          color = TealOil,
+          topLeft = Offset(px + bikeUnit * 0.04f, py + bikeUnit * 0.84f),
+          size = Size(bikeUnit * 0.26f, flameLen),
+        )
+      }
+      val blinkSkip = !engine.turboStabilActive && engine.player.bumpTimer > 0f && ((engine.worldTime * 18f).toInt() % 2 == 0)
+      if (!blinkSkip) {
         drawMotorcycle(
           cx = px,
           cy = py,
@@ -660,22 +667,22 @@ private fun DrawScope.drawTurboSpeedLines(
   roadLeftPx: Float,
   roadRightPx: Float,
 ) {
+  val w = size.width
   val h = size.height
-  val count = 10
+  val count = 22
   for (i in 0 until count) {
-    val speed = 1500f + (i % 3) * 420f
-    val y = ((worldTime * speed + i * 197f) % (h + 180f)) - 90f
-    val isLeft = i % 2 == 0
-    val x = if (isLeft) {
-      roadLeftPx + 14f + (i * 11f) % 42f
-    } else {
-      roadRightPx - 14f - (i * 13f) % 42f
+    val speed = 2800f + (i % 4) * 750f
+    val y = ((worldTime * speed + i * 163f) % (h + 260f)) - 130f
+    val x = when (i % 3) {
+      0 -> (i * 37f) % (roadLeftPx.coerceAtLeast(10f))
+      1 -> roadRightPx + (i * 41f) % ((w - roadRightPx).coerceAtLeast(10f))
+      else -> roadLeftPx + 18f + (i * 67f) % ((roadRightPx - roadLeftPx - 36f).coerceAtLeast(20f))
     }
     drawLine(
-      color = (if (i % 3 == 0) TealOil else GoldCoin).copy(alpha = 0.55f),
+      color = (if (i % 2 == 0) TealOil else GoldCoin).copy(alpha = 0.65f),
       start = Offset(x, y),
-      end = Offset(x, y + 68f),
-      strokeWidth = 4.5f,
+      end = Offset(x, y + 125f),
+      strokeWidth = 5f,
       cap = StrokeCap.Round,
     )
   }
