@@ -96,7 +96,7 @@ class GameSmokeTest {
   }
 
   @Test
-  fun turboStabilComboGives20xSpeedAndDestroysRivalsNotPlayer() {
+  fun finishCardSecretComboArms10xTurboStabilAndDestroysRivals() {
     val engine = GameEngine(
       bestScore = 0,
       garageBarrels = 0,
@@ -128,19 +128,26 @@ class GameSmokeTest {
     assertEquals(GamePhase.PLAYING, engine.phase)
     assertEquals(1, engine.rivals.size)
 
-    // 2. Secret combo: tap 2x empty left, then 3x empty right beside score -> Turbo Stabil 20x!
+    // 2. Reach finish screen, then tap 3x RIGHT and 2x LEFT beside the final score!
+    repeat(1400) {
+      if (engine.phase == GamePhase.PLAYING) engine.tick(0.016f)
+    }
+    assertEquals(GamePhase.FINISHED, engine.phase)
+    engine.onFinishScoreSideTap(isLeft = false)
+    engine.onFinishScoreSideTap(isLeft = false)
+    engine.onFinishScoreSideTap(isLeft = false)
+    engine.onFinishScoreSideTap(isLeft = true)
+    assertTrue("Expected turbo NOT armed yet with only 1 left tap", !engine.turboArmed)
+    engine.onFinishScoreSideTap(isLeft = true)
+    assertTrue("Expected turboArmed = true after 3x right + 2x left", engine.turboArmed)
+
+    // 3. Starting next race launches straight into Turbo 10x Stabil!
+    val normalTargetSpeed = 188f
     engine.startNewRace()
-    val normalTargetSpeed = 156f
-    engine.onArenaTap(normX = 0.20f, normY = 0.12f)
-    engine.onArenaTap(normX = 0.22f, normY = 0.14f)
-    engine.onArenaTap(normX = 0.80f, normY = 0.12f)
-    engine.onArenaTap(normX = 0.82f, normY = 0.14f)
-    engine.onArenaTap(normX = 0.84f, normY = 0.13f)
+    assertTrue("Expected Turbo Stabil active immediately", engine.turboStabilActive)
 
-    assertTrue("Expected Turbo Stabil to activate", engine.turboStabilActive)
-
-    repeat(30) { engine.tick(0.016f) } // accelerate (~0.48s)
-    assertTrue("Expected player speed near 20x normal (${engine.player.speed})", engine.player.speed >= normalTargetSpeed * 19f)
+    repeat(20) { engine.tick(0.016f) } // accelerate (~0.32s)
+    assertTrue("Expected player speed near 10x normal (${engine.player.speed})", engine.player.speed >= normalTargetSpeed * 9.5f)
 
     val stableTargetX = engine.player.targetX
     val scoreBeforeSmash = engine.score
@@ -152,7 +159,7 @@ class GameSmokeTest {
         x = engine.player.x,
         targetX = engine.player.x,
         distance = engine.player.distance + 15f,
-        baseSpeed = 130f,
+        baseSpeed = 120f,
       ),
     )
     engine.tick(0.016f)
@@ -162,5 +169,49 @@ class GameSmokeTest {
     assertTrue("Expected colliding rival motorcycle to be destroyed", engine.rivals.isEmpty())
     assertTrue("Expected wreck mark recorded on track", engine.wreckMarks.isNotEmpty())
     assertTrue("Expected +300 bonus score from destroying rival", engine.score >= scoreBeforeSmash + 300)
+
+    // Finish the race at 10x turbo -> guaranteed 1st place!
+    repeat(150) {
+      if (engine.phase == GamePhase.PLAYING) engine.tick(0.016f)
+    }
+    assertEquals(GamePhase.FINISHED, engine.phase)
+    assertEquals(1, engine.position)
+  }
+
+  @Test
+  fun pause4xAndMute3xBoostsPlayerSpeedTo2xRivalsAndStacks() {
+    val engine = GameEngine(
+      bestScore = 0,
+      garageBarrels = 0,
+      soundEnabled = true,
+      upgrades = UpgradeLevels(),
+      onSoundEvent = {},
+      onBestScoreChanged = {},
+      onGarageBarrelsChanged = {},
+      onUpgradesChanged = {},
+      onHapticPulse = {},
+    )
+    engine.startNewRace()
+    assertEquals(1, engine.speedBoostMultiplier)
+
+    // Toggle sound 3x + Pause/Resume 4x
+    repeat(3) { engine.setSoundEnabled(it % 2 == 1) }
+    repeat(4) {
+      engine.pauseGame()
+      engine.resumeGame()
+    }
+    assertEquals(2, engine.speedBoostMultiplier)
+
+    repeat(25) { engine.tick(0.016f) }
+    val maxRivalSpeed = engine.rivals.maxOfOrNull { it.baseSpeed } ?: 131.5f
+    assertTrue("Expected player speed >= 2x rival speed (${engine.player.speed})", engine.player.speed >= maxRivalSpeed * 2f)
+
+    // Repeat another 4x Pause + 3x Mute -> escalates to 4x!
+    repeat(3) { engine.setSoundEnabled(it % 2 == 0) }
+    repeat(4) {
+      engine.pauseGame()
+      engine.resumeGame()
+    }
+    assertEquals(4, engine.speedBoostMultiplier)
   }
 }

@@ -178,33 +178,37 @@ fun GameWorldCanvas(
         }
       }
 
-      // 8. Player bike with coral fairing, golden helmet, optional headlight, and 20x Turbo Stabil shield!
+      // 8. Player bike with coral fairing, golden helmet, optional headlight, and Turbo/Boost effects!
       val px = engine.player.x * w
       val py = engine.player.screenY * h
-      if (engine.turboStabilActive) {
+      val hasSpeedBoost = engine.turboStabilActive || engine.speedBoostMultiplier > 1
+      if (hasSpeedBoost) {
         drawTurboSpeedLines(worldTime = engine.worldTime, roadLeftPx = roadLeftPx, roadRightPx = roadRightPx)
-        val pulse = 1f + sin(engine.worldTime * 18f) * 0.10f
-        val shieldR = bikeUnit * 1.56f * pulse
-        drawCircle(
-          color = TealOil.copy(alpha = 0.25f),
-          radius = shieldR,
-          center = Offset(px, py),
-        )
-        drawCircle(
-          color = GoldCoin.copy(alpha = 0.90f),
-          radius = shieldR,
-          center = Offset(px, py),
-          style = Stroke(width = 5f),
-        )
-        // Twin blazing 20x turbo jet flames behind rear tire
-        val flameLen = bikeUnit * (1.8f + 0.55f * abs(sin(engine.worldTime * 42f)))
+        if (engine.turboStabilActive) {
+          val pulse = 1f + sin(engine.worldTime * 18f) * 0.10f
+          val shieldR = bikeUnit * 1.56f * pulse
+          drawCircle(
+            color = TealOil.copy(alpha = 0.25f),
+            radius = shieldR,
+            center = Offset(px, py),
+          )
+          drawCircle(
+            color = GoldCoin.copy(alpha = 0.90f),
+            radius = shieldR,
+            center = Offset(px, py),
+            style = Stroke(width = 5f),
+          )
+        }
+        // Twin blazing exhaust flames behind rear tire
+        val flameScale = if (engine.turboStabilActive) 1.8f else 1.1f
+        val flameLen = bikeUnit * (flameScale + 0.45f * abs(sin(engine.worldTime * 42f)))
         drawOval(
           color = GoldCoin,
           topLeft = Offset(px - bikeUnit * 0.30f, py + bikeUnit * 0.84f),
           size = Size(bikeUnit * 0.26f, flameLen),
         )
         drawOval(
-          color = TealOil,
+          color = if (engine.turboStabilActive) TealOil else CoralAccent,
           topLeft = Offset(px + bikeUnit * 0.04f, py + bikeUnit * 0.84f),
           size = Size(bikeUnit * 0.26f, flameLen),
         )

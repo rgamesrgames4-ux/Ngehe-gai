@@ -33,7 +33,7 @@ class GameEngine(
     const val RACE_LENGTH = 3600f
     const val VISIBLE_METERS_AHEAD = 360f
     const val VISIBLE_METERS_BEHIND = 140f
-    const val TURBO_SPEED_MULTIPLIER = 20f
+    const val TURBO_SPEED_MULTIPLIER = 10f
   }
 
   private val _hudState = MutableStateFlow(
@@ -76,6 +76,10 @@ class GameEngine(
     private set
   var turboStabilActive: Boolean = false
     private set
+  var turboArmed: Boolean = false
+    private set
+  var speedBoostMultiplier: Int = 1
+    private set
   var isWrecked: Boolean = false
     private set
   var frameCounter: Long = 0L
@@ -96,6 +100,11 @@ class GameEngine(
   private var leftReadyTimer = 0f
   private var tapGapTimer = 0f
   private var prevPlayerDistance = 0f
+  private var finishLeftTaps = 0
+  private var finishRightTaps = 0
+  private var pauseClickCount = 0
+  private var muteClickCount = 0
+  private var speedBoostLevel = 0
 
   private val laneCenters = List(4) { i ->
     ROAD_LEFT + ROAD_WIDTH * (0.125f + i * 0.25f)
@@ -150,11 +159,16 @@ class GameEngine(
   fun startNewRace() {
     phase = GamePhase.PLAYING
     val maxOilVal = 1f + upgrades.tank * 0.28f
+    val startWithTurbo = turboArmed
+    turboArmed = false
+    finishLeftTaps = 0
+    finishRightTaps = 0
+
     player = PlayerBike(
       x = laneCenters[2],
       targetX = laneCenters[2],
       distance = 0f,
-      speed = 128f,
+      speed = if (startWithTurbo) 900f else 128f,
       oil = maxOilVal,
       maxOil = maxOilVal,
       isSprayingOil = false,
@@ -171,7 +185,7 @@ class GameEngine(
     raceBarrels = 0
     finishBonusBarrels = 0
     isNewRecord = false
-    turboStabilActive = false
+    turboStabilActive = startWithTurbo
     isWrecked = false
     screenShake = 0f
     oilDropTimer = 0f
@@ -191,7 +205,22 @@ class GameEngine(
     seedInitialProps(-120f)
     spawnCoinStrip(startDist = 110f)
     position = computeRank()
-    onSoundEvent(GameSoundEvent.UI_TAP)
+    if (startWithTurbo) {
+      callouts.add(
+        FloatingCallout(
+          id = nextId++,
+          text = "TURBO 10x!",
+          x = player.x.coerceIn(0.26f, 0.74f),
+          screenY = player.screenY - 0.10f,
+          maxAge = 1.1f,
+          isPink = false,
+        ),
+      )
+      onSoundEvent(GameSoundEvent.UPGRADE)
+      onHapticPulse(true)
+    } else {
+      onSoundEvent(GameSoundEvent.UI_TAP)
+    }
     emitHud(force = true)
   }
 
@@ -199,6 +228,8 @@ class GameEngine(
     if (phase == GamePhase.PLAYING) {
       phase = GamePhase.PAUSED
       player = player.copy(isSprayingOil = false)
+      pauseClickCount++
+      checkPauseMuteSpeedCombo()
       onSoundEvent(GameSoundEvent.UI_TAP)
       emitHud(force = true)
     }
@@ -221,8 +252,52 @@ class GameEngine(
 
   fun setSoundEnabled(enabled: Boolean) {
     soundEnabled = enabled
-    if (enabled) onSoundEvent(GameSoundEvent.UI_TAP)
+    muteClickCount++
+    val triggered = checkPauseMuteSpeedCombo()
+    if (enabled && !triggered) onSoundEvent(GameSoundEvent.UI_TAP)
     emitHud(force = true)
+  }
+
+  private fun checkPauseMuteSpeedCombo(): Boolean {
+    if (pauseClickCount >= 4 && muteClickCount >= 3) {
+      pauseClickCount -= 4
+      muteClickCount -= 3
+      speedBoostLevel++
+      val mult = (1 shl speedBoostLevel.coerceAtMost(3)).coerceAtMost(10)
+      speedBoostMultiplier = mult
+      onSoundEvent(GameSoundEvent.UPGRADE)
+      onHapticPulse(true)
+      if (phase == GamePhase.PLAYING || phase == GamePhase.PAUSED) {
+        callouts.add(
+          FloatingCallout(
+            id = nextId++,
+            text = "KEBUT ${mult}x!",
+            x = player.x.coerceIn(0.26f, 0.74f),
+            screenY = player.screenY - 0.10f,
+            maxAge = 1.0f,
+            isPink = false,
+          ),
+        )
+        repeat(18) {
+          val angle = Random.nextFloat() * 6.283f
+          val spd = 0.12f + Random.nextFloat() * 0.24f
+          particles.add(
+            Particle(
+              x = player.x,
+              screenY = player.screenY,
+              vx = kotlin.math.cos(angle) * spd,
+              vy = kotlin.math.sin(angle) * spd,
+              size = 5.5f + Random.nextFloat() * 4f,
+              colorArgb = if (it % 2 == 0) 0xFFF6C343 else 0xFFF25C54,
+              life = 0.45f,
+              maxLife = 0.45f,
+            ),
+          )
+        }
+      }
+      return true
+    }
+    return false
   }
 
   fun setSteerTargetX(normX: Float) {
@@ -239,54 +314,84 @@ class GameEngine(
   }
 
   /**
-   * Secret gesture combo: tap 2x on the empty left area, then tap 3x on the empty
-   * right area beside the score to enable Turbo Stabil (extra speed + cannot be pushed/wrecked).
+   * Secret combo on the Finish Card: tap the empty polka-dot area on the left of the final
+   * score 2x and the right of the final score 3x+ (in any order) to arm Turbo 10x Stabil!
+   */
+  fun onFinishScoreSideTap(isLeft: Boolean) {
+    if (phase != GamePhase.FINISHED || turboArmed) return
+    if (isLeft) {
+      finishLeftTaps++
+    } else {
+      finishRightTaps++
+    }
+    if (finishLeftTaps >= 2 && finishRightTaps >= 3) {
+      turboArmed = true
+      onSoundEvent(GameSoundEvent.UPGRADE)
+      onHapticPulse(true)
+      emitHud(force = true)
+    } else {
+      onSoundEvent(GameSoundEvent.UI_TAP)
+      onHapticPulse(false)
+    }
+  }
+
+  /**
+   * Also supports mid-race gesture combo (2x left + 3x right) to enable Turbo 10x Stabil.
    */
   fun onArenaTap(normX: Float, normY: Float) {
     if (phase != GamePhase.PLAYING || turboStabilActive || normY < 0f || normY > 1f) return
-    val leftZoneMax = 0.42f
-    val rightZoneMin = 0.58f
 
-    when {
-      normX < leftZoneMax -> {
-        leftTapCount = if (leftTapCount == 0 || tapGapTimer <= 0f) 1 else leftTapCount + 1
-        tapGapTimer = 0.85f
-        rightTapCount = 0
-        if (leftTapCount >= 2) {
-          leftTapCount = 2
-          leftReadyTimer = 3.0f
+    if (normX < 0.50f) {
+      leftTapCount = if (leftTapCount == 0 || tapGapTimer <= 0f) 1 else leftTapCount + 1
+      tapGapTimer = 2.0f
+      rightTapCount = 0
+      if (leftTapCount >= 2) {
+        leftTapCount = 2
+        leftReadyTimer = 5.0f
+        onSoundEvent(GameSoundEvent.UI_TAP)
+        callouts.add(
+          FloatingCallout(
+            id = nextId++,
+            text = "KIRI OK!",
+            x = 0.28f,
+            screenY = 0.24f,
+            maxAge = 0.75f,
+            isPink = false,
+          ),
+        )
+      } else {
+        onSoundEvent(GameSoundEvent.UI_TAP)
+        callouts.add(
+          FloatingCallout(
+            id = nextId++,
+            text = "KIRI 1/2",
+            x = 0.28f,
+            screenY = 0.24f,
+            maxAge = 0.55f,
+            isPink = false,
+          ),
+        )
+      }
+    } else {
+      if (leftReadyTimer > 0f) {
+        rightTapCount = if (rightTapCount == 0 || tapGapTimer <= 0f) 1 else rightTapCount + 1
+        tapGapTimer = 2.0f
+        leftReadyTimer = 5.0f
+        if (rightTapCount >= 3) {
+          activateTurboStabil()
+        } else {
           onSoundEvent(GameSoundEvent.UI_TAP)
           callouts.add(
             FloatingCallout(
               id = nextId++,
-              text = "KIRI OK",
-              x = 0.28f,
+              text = "KANAN $rightTapCount/3",
+              x = 0.72f,
               screenY = 0.24f,
-              maxAge = 0.55f,
+              maxAge = 0.65f,
               isPink = false,
             ),
           )
         }
-      }
-      normX > rightZoneMin -> {
-        if (leftReadyTimer > 0f) {
-          rightTapCount = if (rightTapCount == 0 || tapGapTimer <= 0f) 1 else rightTapCount + 1
-          tapGapTimer = 0.85f
-          leftReadyTimer = 3.0f
-          if (rightTapCount >= 3) {
-            activateTurboStabil()
-          } else {
-            onSoundEvent(GameSoundEvent.UI_TAP)
-          }
-        } else {
-          leftTapCount = 0
-          rightTapCount = 0
-        }
-      }
-      else -> {
-        leftTapCount = 0
-        rightTapCount = 0
-        leftReadyTimer = 0f
       }
     }
   }
@@ -294,7 +399,7 @@ class GameEngine(
   private fun activateTurboStabil() {
     turboStabilActive = true
     player = player.copy(
-      speed = (player.speed * 4f).coerceAtLeast(640f),
+      speed = (player.speed * 5f).coerceAtLeast(1000f),
       bumpTimer = 0f,
     )
     leftTapCount = 0
@@ -323,7 +428,7 @@ class GameEngine(
     callouts.add(
       FloatingCallout(
         id = nextId++,
-        text = "TURBO 20x!",
+        text = "TURBO 10x!",
         x = player.x.coerceIn(0.26f, 0.74f),
         screenY = player.screenY - 0.10f,
         maxAge = 1.05f,
@@ -352,7 +457,7 @@ class GameEngine(
     val offsets = listOf(45f, 82f, 128f, 185f, 240f, 300f, 360f, -24f)
     offsets.forEachIndexed { idx, distOff ->
       val lane = idx % 4
-      val speedJitter = (idx % 4) * 5.2f
+      val speedJitter = (idx % 4) * 4.5f
       rivals.add(
         RivalBike(
           id = idx + 1,
@@ -360,7 +465,7 @@ class GameEngine(
           x = laneCenters[lane] + (Random.nextFloat() - 0.5f) * 0.04f,
           targetX = laneCenters[lane],
           distance = baseDistance + distOff,
-          baseSpeed = 126f + speedJitter,
+          baseSpeed = 118f + speedJitter,
           aiTimer = 0.6f + Random.nextFloat() * 1.4f,
         ),
       )
@@ -546,8 +651,12 @@ class GameEngine(
     val bumpDecay = (p.bumpTimer - dt).coerceAtLeast(0f)
     val lightsBoost = if (upgrades.lights > 0) 1.07f else 1.0f
     val turboBoost = if (turboStabilActive) TURBO_SPEED_MULTIPLIER else 1.0f
-    val targetSpeed = (if (bumpDecay > 0f && !turboStabilActive) 92f else 156f) * lightsBoost * turboBoost
-    val accelRate = if (turboStabilActive) 9.0f else 4.5f
+    val basePlayerSpeed = if (bumpDecay > 0f && !turboStabilActive && speedBoostMultiplier <= 1) 132f else 188f
+    val normalOrTurboTarget = basePlayerSpeed * lightsBoost * turboBoost
+    val fastestRivalSpeed = 135f
+    val pauseMuteBoostTarget = if (speedBoostMultiplier > 1) fastestRivalSpeed * speedBoostMultiplier else 0f
+    val targetSpeed = maxOf(normalOrTurboTarget, pauseMuteBoostTarget)
+    val accelRate = if (turboStabilActive || speedBoostMultiplier > 1) 12.0f else 5.5f
     val newSpeed = p.speed + (targetSpeed - p.speed) * (dt * accelRate).coerceAtMost(1f)
     val diffX = p.targetX - p.x
     val maxStep = (if (turboStabilActive) 1.25f else 0.92f) * dt
@@ -650,7 +759,7 @@ class GameEngine(
         } else {
           when {
             distDelta > 420f -> 0.88f
-            distDelta < -220f -> 1.18f
+            distDelta < -220f -> 1.04f
             else -> 1.0f
           }
         }
@@ -702,9 +811,10 @@ class GameEngine(
       }
 
       // Check rival collision with player bike (swept range prevents tunneling at 20x speed!)
-      val minHitDist = minOf(prevPlayerDistance, player.distance) - 38f
-      val maxHitDist = maxOf(prevPlayerDistance, player.distance) + 38f
-      val collidesWithPlayer = nd in minHitDist..maxHitDist && abs(nx - player.x) < 0.072f
+      val minHitDist = minOf(prevPlayerDistance, player.distance) - 42f
+      val maxHitDist = maxOf(prevPlayerDistance, player.distance) + 42f
+      val hitWidth = if (turboStabilActive) 0.095f else 0.068f
+      val collidesWithPlayer = nd in minHitDist..maxHitDist && abs(nx - player.x) < hitWidth
       var rivalDestroyed = false
 
       if (collidesWithPlayer && (turboStabilActive || (spawnProtectionTimer <= 0f && player.bumpTimer <= 0f && spinT <= 0f))) {
@@ -752,7 +862,7 @@ class GameEngine(
           )
         } else {
           // Normal mode: gentle bump/knockback — player motorcycle stays intact!
-          player = player.copy(bumpTimer = 0.45f)
+          player = player.copy(bumpTimer = 0.28f)
           val pushDir = if (player.x >= nx) 1f else -1f
           player = player.copy(targetX = (player.x + pushDir * 0.12f).coerceIn(PLAYER_MIN_X, PLAYER_MAX_X))
           screenShake = screenShake.coerceAtLeast(0.38f)
@@ -839,6 +949,14 @@ class GameEngine(
 
   private fun completeRace() {
     phase = GamePhase.FINISHED
+    turboStabilActive = false
+    turboArmed = false
+    finishLeftTaps = 0
+    finishRightTaps = 0
+    pauseClickCount = 0
+    muteClickCount = 0
+    speedBoostLevel = 0
+    speedBoostMultiplier = 1
     player = player.copy(isSprayingOil = false)
     position = computeRank()
     val positionBonus = when (position) {
@@ -918,6 +1036,8 @@ class GameEngine(
       finishBonusBarrels = finishBonusBarrels,
       soundEnabled = soundEnabled,
       turboStabilActive = turboStabilActive,
+      turboArmed = turboArmed,
+      speedBoostMultiplier = speedBoostMultiplier,
       isWrecked = isWrecked,
       upgrades = upgrades,
     )

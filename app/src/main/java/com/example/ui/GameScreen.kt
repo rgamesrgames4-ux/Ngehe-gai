@@ -20,6 +20,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -89,6 +90,8 @@ fun GameScreen(
       .testTag("game_arena")
       .pointerInput(hud.phase) {
         if (hud.phase == GamePhase.PLAYING) {
+          val dragStartSlopPx = 18.dp.toPx()
+          val maxTapSlopPx = 48.dp.toPx()
           awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true)
             val startPos = down.position
@@ -111,7 +114,7 @@ fun GameScreen(
                 val dy = change.position.y - startPos.y
                 val travel = kotlin.math.hypot(dx, dy)
                 if (travel > maxTravelPx) maxTravelPx = travel
-                if (maxTravelPx >= 24f) {
+                if (maxTravelPx >= dragStartSlopPx) {
                   viewModel.steerTo((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
                 }
                 endTime = change.uptimeMillis
@@ -119,7 +122,7 @@ fun GameScreen(
               }
             }
 
-            if (maxTravelPx < 32f && (endTime - startTime) < 340L) {
+            if (maxTravelPx <= maxTapSlopPx && (endTime - startTime) < 700L) {
               viewModel.onArenaTap(normStartX, normStartY)
             }
           }
@@ -172,6 +175,7 @@ fun GameScreen(
       FinishGarageOverlay(
         hud = hud,
         onBuyUpgrade = viewModel::buyUpgrade,
+        onSecretScoreSideTap = viewModel::onFinishScoreSideTap,
         onPlayAgain = viewModel::startRace,
       )
     }

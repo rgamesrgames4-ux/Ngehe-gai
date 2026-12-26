@@ -42,5 +42,7 @@
     <string name="label_slip">SELIP!</string>
     <string name="label_motor_wrecked">HANCUR!</string>
     <string name="label_wrecked_subtitle">Motor terdorong · +%1$d tong · di garasi %2$d</string>
-    <string name="label_turbo_stabil_badge">TURBO STABIL 20x</string>
+    <string name="label_turbo_stabil_badge">TURBO 10x · STABIL</string>
+    <string name="label_turbo_armed_badge">TURBO 10x AKTIF — SIAP BALAP!</string>
+    <string name="label_speed_boost_badge">KEBUT %1$dx</string>
 </resources>

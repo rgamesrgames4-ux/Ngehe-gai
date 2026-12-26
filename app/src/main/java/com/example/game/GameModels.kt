@@ -155,6 +155,8 @@ data class GameHudState(
   val finishBonusBarrels: Int = 0,
   val soundEnabled: Boolean = true,
   val turboStabilActive: Boolean = false,
+  val turboArmed: Boolean = false,
+  val speedBoostMultiplier: Int = 1,
   val isWrecked: Boolean = false,
   val upgrades: UpgradeLevels = UpgradeLevels(),
 )

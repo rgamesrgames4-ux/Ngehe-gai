@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -46,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -220,22 +222,43 @@ fun PlayingHudOverlay(
           fontSize = 12.sp,
           color = CreamText.copy(alpha = 0.90f),
         )
-        if (hud.turboStabilActive) {
+        if (hud.turboStabilActive || hud.speedBoostMultiplier > 1) {
           Spacer(modifier = Modifier.height(4.dp))
-          Surface(
-            modifier = Modifier.testTag("turbo_stabil_badge"),
-            shape = RoundedCornerShape(50),
-            color = TealOil,
-            border = BorderStroke(2.dp, OutlineNavy),
-          ) {
-            Text(
-              text = stringResource(R.string.label_turbo_stabil_badge),
-              fontFamily = FredokaFontFamily,
-              fontWeight = FontWeight.Bold,
-              fontSize = 11.sp,
-              color = OutlineNavy,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-            )
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (hud.turboStabilActive) {
+              Surface(
+                modifier = Modifier.testTag("turbo_stabil_badge"),
+                shape = RoundedCornerShape(50),
+                color = TealOil,
+                border = BorderStroke(2.dp, OutlineNavy),
+              ) {
+                Text(
+                  text = stringResource(R.string.label_turbo_stabil_badge),
+                  fontFamily = FredokaFontFamily,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 11.sp,
+                  color = OutlineNavy,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+              }
+            }
+            if (hud.speedBoostMultiplier > 1) {
+              Surface(
+                modifier = Modifier.testTag("speed_boost_badge"),
+                shape = RoundedCornerShape(50),
+                color = GoldCoin,
+                border = BorderStroke(2.dp, OutlineNavy),
+              ) {
+                Text(
+                  text = stringResource(R.string.label_speed_boost_badge, hud.speedBoostMultiplier),
+                  fontFamily = FredokaFontFamily,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 11.sp,
+                  color = OutlineNavy,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+              }
+            }
           }
         }
       }
@@ -522,6 +545,7 @@ fun TitleOverlay(
 fun FinishGarageOverlay(
   hud: GameHudState,
   onBuyUpgrade: (UpgradeType) -> Unit,
+  onSecretScoreSideTap: (isLeft: Boolean) -> Unit,
   onPlayAgain: () -> Unit,
 ) {
   val scrollState = rememberScrollState()
@@ -599,13 +623,60 @@ fun FinishGarageOverlay(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            RetroShadowText(
-              text = hud.score.toString(),
-              fontSize = 48.sp,
-              fillColor = OutlineNavy,
-              shadowColor = HotPink,
-              shadowOffsetDp = 3f,
-            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Box(
+                modifier = Modifier
+                  .weight(1f)
+                  .height(68.dp)
+                  .testTag("finish_secret_left")
+                  .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onSecretScoreSideTap(true) },
+                  ),
+              )
+              RetroShadowText(
+                text = hud.score.toString(),
+                fontSize = 48.sp,
+                fillColor = OutlineNavy,
+                shadowColor = HotPink,
+                shadowOffsetDp = 3f,
+              )
+              Box(
+                modifier = Modifier
+                  .weight(1f)
+                  .height(68.dp)
+                  .testTag("finish_secret_right")
+                  .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onSecretScoreSideTap(false) },
+                  ),
+              )
+            }
+
+            if (hud.turboArmed) {
+              Spacer(modifier = Modifier.height(4.dp))
+              Surface(
+                modifier = Modifier.testTag("finish_turbo_armed_badge"),
+                shape = RoundedCornerShape(50),
+                color = TealOil,
+                border = BorderStroke(2.dp, OutlineNavy),
+              ) {
+                Text(
+                  text = stringResource(R.string.label_turbo_armed_badge),
+                  fontFamily = FredokaFontFamily,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 12.sp,
+                  color = OutlineNavy,
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+              }
+              Spacer(modifier = Modifier.height(4.dp))
+            }
 
             Text(
               text = if (hud.isNewRecord) {

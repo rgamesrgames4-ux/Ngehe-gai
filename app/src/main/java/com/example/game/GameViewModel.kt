@@ -48,6 +48,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
   fun onArenaTap(normX: Float, normY: Float) = engine.onArenaTap(normX, normY)
 
+  fun onFinishScoreSideTap(isLeft: Boolean) = engine.onFinishScoreSideTap(isLeft)
+
   fun setSprayingOil(active: Boolean) = engine.setSprayingOil(active)
 
   fun buyUpgrade(type: UpgradeType) = engine.buyUpgrade(type)
